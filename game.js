@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d',{alpha:false});
 let W,H,dpr=1,mouse={x:0,y:0,down:false,button:0,px:0,py:0},tool='raise',levels=5,elevation=18,brush=18;
-let camX=0,camY=0,zoom=1,orbit=.68,time=0;
+let camX=0,camY=0,zoom=1,orbit=.68,time=0,rayleigh=true,sunElevation=.62;
 const N=128,cells=new Float32Array(N*N),detail=new Uint8Array(N*N);
 function rndNoise(x,y){return Math.sin(x*.071+y*.053)*.55+Math.sin(x*.161-y*.137)*.31+Math.cos((x+y)*.033)*.8+Math.sin(x*.029)*.45}
 function reset(){for(let y=0;y<N;y++)for(let x=0;x<N;x++){let dx=(x-N*.5)/N,dy=(y-N*.5)/N,r=Math.sqrt(dx*dx+dy*dy);let h=.38+rndNoise(x,y)*.32-Math.max(0,r-.28)*1.7+Math.max(0,.38-r)*.48;cells[y*N+x]=h*.9+.18}updateLevels()}function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);if(innerWidth<720)document.body.classList.add('mobile')}addEventListener('resize',resize);resize();reset();
@@ -35,7 +35,19 @@ function splatColor(gx,gy){
   r+=shade;g+=shade*.7;b+=shade*.35;return`rgb(${r|0},${g|0},${b|0})`;
 }
 function drawLevel(l){let step=2**(levels-l);if(step>32)step=32;for(let gy=-N/2-camY%step;gy<N/2-camY%step;gy+=step){for(let gx=-N/2-camX%step;gx<N/2-camX%step;gx+=step){let a=terrainPoint(gx,gy),b=terrainPoint(gx+step,gy),c=terrainPoint(gx+step,gy+step),d=terrainPoint(gx,gy+step);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();ctx.fillStyle=splatColor(gx,gy);ctx.globalAlpha=.86+(levels-l)*.025;ctx.fill();ctx.globalAlpha=1}}}
-function render(){ctx.fillStyle='#111820';ctx.fillRect(0,0,W,H);let sky=ctx.createLinearGradient(0,0,0,H*.68);sky.addColorStop(0,'#263343');sky.addColorStop(.7,'#718176');sky.addColorStop(1,'#a4a799');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H*.62);
+function render(){ctx.fillStyle='#111820';ctx.fillRect(0,0,W,H);
+ let sky=ctx.createLinearGradient(0,0,0,H*.68);
+ if(rayleigh){
+  let zenithBlend=clamp(sunElevation*.55+.15,0,1),horizon=clamp(1-sunElevation*.7,0,1);
+  sky.addColorStop(0,`rgb(${35+20*horizon|0},${78+35*zenithBlend|0},${155+60*zenithBlend|0})`);
+  sky.addColorStop(.62,`rgb(${92+75*horizon|0},${132+65*horizon|0},${190-25*horizon|0})`);
+  sky.addColorStop(1,`rgb(${205+35*horizon|0},${178+18*horizon|0},${137+10*horizon|0})`);
+ }else{sky.addColorStop(0,'#263343');sky.addColorStop(.7,'#718176');sky.addColorStop(1,'#a4a799')}
+ ctx.fillStyle=sky;ctx.fillRect(0,0,W,H*.62);
+ if(rayleigh){
+  let sunX=W*(.24+sunElevation*.52),sunY=H*(.28-sunElevation*.16),r=Math.max(10,Math.min(W,H)*.022);
+  let halo=ctx.createRadialGradient(sunX,sunY,0,sunX,sunY,r*4);halo.addColorStop(0,'rgba(255,244,210,.72)');halo.addColorStop(.18,'rgba(255,220,150,.24)');halo.addColorStop(1,'rgba(255,190,110,0)');ctx.fillStyle=halo;ctx.beginPath();ctx.arc(sunX,sunY,r*4,0,7);ctx.fill();
+ }
  // soft distant contour bands
 ctx.globalAlpha=.12;ctx.strokeStyle='#d9e3dc';ctx.lineWidth=1;for(let i=0;i<7;i++){ctx.beginPath();ctx.ellipse(W*.5,H*.48-i*18,W*.45-i*28,H*.16-i*5,-.05,Math.PI*1.05,Math.PI*1.95);ctx.stroke()}ctx.globalAlpha=1;
 for(let l=0;l<levels;l++)drawLevel(l);
@@ -51,6 +63,8 @@ canvas.addEventListener('pointerdown',e=>{mouse.down=true;mouse.button=e.button;
 document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('active',x===b))});
 document.querySelectorAll('[data-biome]').forEach(b=>b.onclick=()=>{paintBiome=+b.dataset.biome;splat=paintBiome===0?true:splat;document.querySelectorAll('[data-biome]').forEach(x=>x.classList.toggle('active',x===b))});
 document.getElementById('textureToggle').oninput=e=>{splat=e.target.checked};
+document.getElementById('rayleighToggle').oninput=e=>{rayleigh=e.target.checked};
+document.getElementById('sunElev').oninput=e=>{sunElevation=+e.target.value/100;document.getElementById('sunOut').textContent=sunElevation<.35?'Low':sunElevation<.72?'Mid':'High'};
 const detailEl=document.getElementById('detail'),elevEl=document.getElementById('elev'),brushEl=document.getElementById('brush');detailEl.oninput=()=>{levels=+detailEl.value;document.getElementById('detailOut').textContent=levels+' levels';updateLevels();renderLevelList()};elevEl.oninput=()=>{elevation=+elevEl.value;document.getElementById('elevOut').textContent=elevation};brushEl.oninput=()=>{brush=+brushEl.value;document.getElementById('brushOut').textContent=brush<14?'Small':brush<26?'Medium':'Large'};
 document.getElementById('reset').onclick=()=>reset();document.getElementById('center').onclick=()=>{camX=0;camY=0;zoom=1;orbit=.68};
 function renderLevelList(){let el=document.getElementById('levelList');el.innerHTML='';for(let i=0;i<levels;i++){let row=document.createElement('div');row.className='level';row.innerHTML=`<span>Level ${i}</span><i>${2**i*4} m</i>`;el.appendChild(row)}}renderLevelList();
