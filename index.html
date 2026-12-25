@@ -16,6 +16,8 @@
   <div class="row"><label>Brush</label><output id="brushOut">Medium</output></div><div class="row"><input id="brush" type="range" min="8" max="36" value="18"></div>
   <div class="textureRow"><label>Texture splatting</label><input id="textureToggle" class="textureToggle" type="checkbox" checked></div>
   <div class="textureRow"><label>Rayleigh scattering</label><input id="rayleighToggle" class="textureToggle" type="checkbox" checked></div>
+  <div class="textureRow"><label>Image-based lighting</label><input id="iblToggle" class="textureToggle" type="checkbox" checked></div>
+  <div class="row"><label>IBL strength</label><output id="iblOut">75%</output></div><div class="row"><input id="iblStrength" type="range" min="0" max="100" value="75"></div>
   <div class="row"><label>Sun elevation</label><output id="sunOut">Mid</output></div><div class="row"><input id="sunElev" type="range" min="15" max="100" value="62"></div>
   <div class="palette"><button class="biome active" data-biome="0">Blend</button><button class="biome" data-biome="1">Rock</button><button class="biome" data-biome="2">Snow</button><button class="biome" data-biome="3">Sand</button></div>
   <div class="actions"><button id="reset">Reset terrain</button><button class="secondary" id="center">Center camera</button></div>
